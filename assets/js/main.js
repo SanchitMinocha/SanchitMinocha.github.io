@@ -9,6 +9,23 @@
 (function() {
   "use strict";
 
+  function setResumeExpanded(button, expanded) {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    button.setAttribute('aria-expanded', String(expanded));
+    panel.inert = !expanded;
+    if (button.classList.contains('resume-more')) {
+      button.firstElementChild.textContent = expanded ? 'Hide details' : 'View details';
+    } else if (!expanded) {
+      setResumeExpanded(panel.querySelector('.resume-more'), false);
+    }
+  }
+
+  document.querySelectorAll('.resume-card button').forEach(button => {
+    button.addEventListener('click', () => {
+      setResumeExpanded(button, button.getAttribute('aria-expanded') === 'false');
+    });
+  });
+
   /**
    * SM Animated Preloader
    * Waits for both the page to load AND a minimum display time so the full
@@ -197,23 +214,6 @@
     updateHeroWord();
     reducedMotion.addEventListener('change', updateHeroWord);
   }
-
-  /**
-   * Animate the skills items on reveal
-   */
-  let skillsAnimation = document.querySelectorAll('.skills-animation');
-  skillsAnimation.forEach((item) => {
-    new Waypoint({
-      element: item,
-      offset: '80%',
-      handler: function(direction) {
-        let progress = item.querySelectorAll('.progress .progress-bar');
-        progress.forEach(el => {
-          el.style.width = el.getAttribute('aria-valuenow') + '%';
-        });
-      }
-    });
-  });
 
   /**
    * Initiate glightbox

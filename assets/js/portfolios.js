@@ -20,7 +20,7 @@ try {
     const impactText = project.impact || project.tagline;
 
     return `
-        <div class="col-xl-3 col-lg-4 col-md-6 portfolio-item isotope-item ${filterClasses}">
+        <div class="col-lg-4 col-md-6 portfolio-item isotope-item ${filterClasses}">
         <article class="portfolio-entry" onclick="window.open('${project.detailPage}', '_blank')">
             <div class="flip-card-inner">
 

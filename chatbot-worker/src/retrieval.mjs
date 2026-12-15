@@ -84,6 +84,9 @@ export function buildRetrievalQuery(messages) {
   }
 
   const expansions = [];
+  if (/^(expertise|speciali[sz](?:e|es|ation)|specialty)$/.test(tokens(query).join(' '))) {
+    expansions.push('research areas current profile');
+  }
   if (/\b(employ|employed|employment|job|workplace|current role|current position|works? now)\b/i.test(query)) {
     expansions.push('current role position employer workplace organization');
   }
