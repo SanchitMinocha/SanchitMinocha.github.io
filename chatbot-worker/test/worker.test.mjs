@@ -229,3 +229,12 @@ test('retrieval inspection endpoint returns evidence without calling Groq', asyn
   assert.match(payload.matches[0].title, /RECLAIM/i);
   assert.ok(payload.matches[0].excerpt.length > 20);
 });
+
+test('expertise prompts retrieve the curated research areas first', async () => {
+  for (const content of ["What is Sanchit's expertise? 🛰️", "What does Sanchit specialize in?"]) {
+    const result = await retrieve([{ role: 'user', content }], {});
+    assert.equal(result.answerable, true);
+    assert.equal(result.matches[0].id, 'profile-current');
+    assert.match(result.matches[0].text, /satellite Earth observation/);
+  }
+});
