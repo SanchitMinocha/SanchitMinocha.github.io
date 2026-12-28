@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import worker from '../src/worker.mjs';
-import { KNOWLEDGE_CHUNKS } from '../src/knowledge.mjs';
+import { KNOWLEDGE_CHUNKS, PROFILE_FACTS } from '../src/knowledge.mjs';
 import { retrieve } from '../src/retrieval.mjs';
 
 const origin = 'https://sanchitminocha.github.io';
@@ -69,7 +69,7 @@ test('rejects a foreign origin', async () => {
 test('allows local and direct-file previews when enabled', async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => Response.json({
-    choices: [{ message: { content: 'Preview works.' } }]
+    choices: [{ message: { content: JSON.stringify({ kind: 'greeting', facts: [], answer: '' }) } }]
   });
   try {
     for (const previewOrigin of ['http://127.0.0.1:5500', 'http://localhost:8000', 'null']) {
@@ -117,7 +117,7 @@ test('sends grounded context to Groq and returns only the reply', async () => {
   let upstreamBody;
   globalThis.fetch = async (_url, init) => {
     upstreamBody = JSON.parse(init.body);
-    return Response.json({ choices: [{ message: { content: 'Sanchit uses satellite observations and machine learning.' } }] });
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ kind: 'evidence', facts: [], answer: 'Sanchit uses satellite observations and machine learning.' }) } }] });
   };
 
   try {
@@ -147,7 +147,7 @@ test('passes prior turns to Pikachu for contextual follow-up reasoning', async (
   let upstreamBody;
   globalThis.fetch = async (_url, init) => {
     upstreamBody = JSON.parse(init.body);
-    return Response.json({ choices: [{ message: { content: 'It matters because RAT turns satellite observations into actionable reservoir information.' } }] });
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ kind: 'evidence', facts: [], answer: 'It matters because RAT turns satellite observations into actionable reservoir information.' }) } }] });
   };
 
   try {
@@ -179,7 +179,7 @@ test('does not expose provider error details', async () => {
   }
 });
 
-test('lets Pikachu handle unsupported questions naturally without inventing evidence', async () => {
+test('rejects free text when evidence is weak even if the provider ignores the schema', async () => {
   const originalFetch = globalThis.fetch;
   let called = false;
   let upstreamBody;
@@ -187,7 +187,7 @@ test('lets Pikachu handle unsupported questions naturally without inventing evid
     called = true;
     upstreamBody = JSON.parse(init.body);
     return Response.json({
-      choices: [{ message: { content: "That detail isn't in my Pokédex yet, so I don't want to guess. ⚡" } }]
+      choices: [{ message: { content: JSON.stringify({ kind: 'evidence', facts: [], answer: 'He plays violin.' }) } }]
     });
   };
   try {
@@ -199,6 +199,7 @@ test('lets Pikachu handle unsupported questions naturally without inventing evid
     assert.equal(payload.answerable, false);
     assert.match(payload.response, /Pokédex/i);
     assert.equal(called, true);
+    assert.deepEqual(upstreamBody.response_format.json_schema.schema.properties.answer.enum, ['']);
     assert.deepEqual(payload.sources, []);
     assert.match(upstreamBody.messages[0].content, /No sufficiently reliable evidence was retrieved/);
     assert.match(upstreamBody.messages[0].content, /do not invent a factual answer/);
@@ -237,4 +238,115 @@ test('expertise prompts retrieve the curated research areas first', async () => 
     assert.equal(result.matches[0].id, 'profile-current');
     assert.match(result.matches[0].text, /satellite Earth observation/);
   }
+});
+
+test('the profile survives strong matches, retrieval misses and conflicting assistant history', async t => {
+  let selected;
+  const history = [{ role: 'user', content: 'Where is Sanchit?' },
+    { role: 'assistant', content: 'He is a faculty member at CSAIL.' }];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    const body = JSON.parse(init.body);
+    const format = body.response_format.json_schema;
+    assert.equal(format.strict, true);
+    if (!format.schema.properties.kind.enum.includes('evidence')) {
+      assert.deepEqual(format.schema.properties.answer.enum, ['']);
+    }
+    assert.ok(body.messages[0].content.includes(JSON.stringify(PROFILE_FACTS)));
+    assert.doesNotMatch(body.messages[0].content, /CSAIL/);
+    const content = JSON.stringify({ kind: 'profile', facts: selected, answer: 'Faculty at CSAIL' });
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  for (const [content, facts, expected] of [
+    ['baby where is Sanchit?', ['residence', 'workplace'], /Boston.*Cambridge/],
+    ['which city is he in?', ['residence', 'workplace'], /lives in Boston.*works at.*Cambridge/],
+    ['where is his office?', ['office'], /54-1611.*Cambridge/],
+    ['Where doe he work?', ['appointment', 'workplace'], /Postdoctoral Associate.*Center for Sustainability Science and Strategy.*CS3.*Cambridge/],
+    ['and who alongside?', ['collaborators'], /Noelle Selin.*Raffaele Ferrari/]
+  ]) {
+    selected = facts;
+    const result = await worker.fetch(request({ messages: [...history, { role: 'user', content }] }), env);
+    const payload = await result.json();
+    assert.equal(result.status, 200, content);
+    assert.equal(payload.answerable, true);
+    assert.match(payload.response, expected);
+    assert.doesNotMatch(payload.response, /CSAIL|faculty/i);
+    assert.equal(payload.sources[0].source, 'Curated profile');
+  }
+});
+
+test('profile facts override generated prose even on strong search hits', async t => {
+  let content;
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    const schema = JSON.parse(init.body).response_format.json_schema.schema;
+    assert.ok(schema.properties.kind.enum.includes('evidence'));
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  for (const [raw, expected] of [
+    [JSON.stringify({ kind: 'profile', facts: ['appointment'], answer: 'CSAIL' }), /Postdoctoral Associate/],
+    [JSON.stringify({ kind: 'profile', facts: ['invented'], answer: 'CSAIL' }), /Pokédex/],
+    ['CSAIL', /Pokédex/]
+  ]) {
+    content = raw;
+    const payload = await (await worker.fetch(request({ messages: [{ role: 'user', content: 'Tell me about his MIT role and research' }] }), env)).json();
+    assert.match(payload.response, expected);
+    assert.doesNotMatch(payload.response, /CSAIL/);
+  }
+});
+
+test('public profile conversation works without embeddings or a provider key', async t => {
+  const provider = t.mock.method(globalThis, 'fetch', () => { throw Error('Unexpected request'); });
+  const messages = [];
+  for (const [content, expected] of [
+    ['baby where is Sanchit?', /Boston.*Cambridge/],
+    ['Where does he live?', /Boston/],
+    ['So probably he would be there', /live whereabouts/],
+    ['Where does he work?', /Postdoctoral Associate.*CS3.*Cambridge/],
+    ['Is he faculty there?', /Postdoctoral Associate/],
+    ['Who does he work with?', /Selin.*Ferrari/],
+    ['His office and email?', /54-1611.*msanchit@mit.edu/]
+  ]) {
+    messages.push({ role: 'user', content });
+    const res = await worker.fetch(request({ messages }), { SITE_ORIGIN: origin });
+    assert.equal(res.status, 200);
+    const payload = await res.json();
+    assert.match(payload.response, expected);
+    assert.equal(payload.retrieval_mode, 'profile');
+    messages.push({ role: 'assistant', content: payload.response });
+  }
+  assert.equal(provider.mock.callCount(), 0);
+});
+
+test('historical and research questions stay on the search path', async () => {
+  for (const content of ['Where did he work before MIT?', 'What is he working on?', 'Where is RAT used?']) {
+    const result = await worker.fetch(request({ messages: [{ role: 'user', content }] }, { path: '/api/retrieve' }), env);
+    assert.equal((await result.json()).direct_profile_fields, null);
+  }
+});
+
+test('a transient upstream failure gets one recovery attempt', async t => {
+  let attempts = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++attempts === 1) return new Response('unavailable', { status: 503 });
+    const content = JSON.stringify({kind: 'greeting', facts: [], answer: ''});
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  const res = await worker.fetch(request({ messages: [{ role: 'user', content: 'Hello' }] }), env);
+  assert.equal(attempts, 2);
+  assert.equal(res.status, 200);
+  assert.match((await res.json()).response, /Pikachu/);
+});
+
+test('provider throttling and permanent errors never trigger retries or expose error bodies', async t => {
+  const logs = t.mock.method(console, 'warn', () => {});
+  let status;
+  const fetcher = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({error: {code: 'provider_error', message: 'sensitive body'}}, {status}));
+  for (status of [429, 401, 400]) {
+    const res = await worker.fetch(request({messages: [{ role: 'user', content: 'Hello' }]}), env);
+    assert.equal(res.status, status === 429 ? 429 : 502);
+    assert.doesNotMatch(await res.text(), /sensitive body/);
+  }
+  assert.equal(fetcher.mock.callCount(), 3);
+  assert.deepEqual(logs.mock.calls.map(call => call.arguments[1].status), [429, 401, 400]);
+  assert.doesNotMatch(JSON.stringify(logs.mock.calls), /sensitive body|test-key|Hello/);
 });

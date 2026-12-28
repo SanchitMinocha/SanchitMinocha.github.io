@@ -162,7 +162,7 @@
     "date": "October 2025",
     "client": "Open Source Contribution",
     "projectTitle": "RECLAIM: Predicting Reservoir Capacity Loss",
-    "websiteUrl": "https://f-hossain-3.ce.washington.edu/reclaim/estimator",
+    "websiteUrl": "https://reclaim.saswe.net/estimator",
     "websiteLabel": "Real-Time ML Prediction Web App <span style='color: red;'>- Recently Launched!</span>",
     "badges": [{"imgSrc": "https://img.shields.io/badge/Workflow-ML--Deployment-blue", "alt":"Pipeline Workflow"},
     {"imgSrc": "https://img.shields.io/badge/python-3.10-blue.svg", "alt":"Python 3.10"},
@@ -184,7 +184,7 @@
       "Python Package",
       "Potential to save millions of dollars"
     ],
-    "liveProjectLink": "https://f-hossain-3.ce.washington.edu/reclaim/estimator",
+    "liveProjectLink": "https://reclaim.saswe.net/estimator",
     "codeLink": "https://github.com/UW-SASWE/RECLAIM",
     "paperLink": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=5623518",
     "docsLink": "https://reclaimio.readthedocs.io/en/latest/"
@@ -405,7 +405,7 @@
       "date": "January 2026",
       "client": "Open Source Contribution",
       "projectTitle": "GLoRS: Global Long-term Reservoir Sedimentation",
-      "websiteUrl": "https://f-hossain-3.ce.washington.edu/reclaim/",
+      "websiteUrl": "https://reclaim.saswe.net/",
       "websiteLabel": "Interactive Visualizer",
       "badges": [
         { "url": "https://github.com/UW-SASWE/GLoRS", "imgSrc": "https://img.shields.io/badge/License-CC%20BY%204.0-coral.svg", "alt": "License CC BY 4.0" },
@@ -427,7 +427,7 @@
         "Interactive visualizer",
         "Open dataset (OSF DOI)"
       ],
-      "liveProjectLink": "https://f-hossain-3.ce.washington.edu/reclaim/",
+      "liveProjectLink": "https://reclaim.saswe.net/",
       "codeLink": "https://github.com/UW-SASWE/GLoRS",
       "paperLink": "",
       "docsLink": "https://osf.io/2kf3r/"

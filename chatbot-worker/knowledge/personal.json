@@ -2,8 +2,11 @@
   "profile": {
     "name": "Sanchit Minocha",
     "pronouns": "he/him",
-    "current_role": "Postdoctoral Associate at the MIT Center for Sustainability Science and Strategy (CS3)",
-    "location": "Cambridge, Massachusetts",
+    "employer": "Massachusetts Institute of Technology (MIT)",
+    "residence_city": "Boston, Massachusetts",
+    "work_city": "Cambridge, Massachusetts",
+    "office": "54-1611",
+    "current_collaborators": ["Professor Noelle Selin", "Professor Raffaele Ferrari"],
     "professional_email": "msanchit@mit.edu",
     "summary": "Sanchit works at the intersection of environment, society, and artificial intelligence. He develops computational approaches for human–Earth system science, sustainability, and evidence-based decision-making.",
     "research_areas": [
@@ -48,6 +51,7 @@
   ],
   "experience": [
     {
+      "current": true,
       "role": "Postdoctoral Associate",
       "organization": "MIT Center for Sustainability Science and Strategy (CS3)",
       "period": "Oct 2026–present",
