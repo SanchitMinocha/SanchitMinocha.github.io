@@ -3,7 +3,7 @@ import publications from '../../assets/data/publications.json' with { type: 'jso
 import personal from '../knowledge/personal.json' with { type: 'json' };
 
 const SITE = 'https://sanchitminocha.github.io';
-export const KNOWLEDGE_VERSION = '2026-11-24-persona-v4';
+export const KNOWLEDGE_VERSION = '2026-12-16-profile-v5';
 
 function stripHtml(value = '') {
   return String(value).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -35,15 +35,38 @@ function list(value) {
   return Array.isArray(value) ? value.join(', ') : value;
 }
 
+// These owner-approved facts are available independently of similarity search.
+// Keep the appointment in one place, shared with the experience timeline.
+const p = personal.profile;
+const appointment = personal.experience.find(item => item.current);
+export const PROFILE_FACTS = Object.freeze({
+  residence: `Sanchit lives in ${p.residence_city}.`,
+  workplace: `He works at the ${p.employer} in ${p.work_city}.`,
+  appointment: `Sanchit is a ${appointment.role} at the ${appointment.organization}.`,
+  collaborators: `He works with ${p.current_collaborators.join(' and ')}.`,
+  office: `His MIT office is ${p.office} in ${p.work_city}.`,
+  contact: `His professional email is ${p.professional_email}.`,
+  mitProfile: `His MIT profile is at ${p.links.mit_profile}.`,
+  github: `His GitHub is ${p.links.github}.`,
+  linkedin: `His LinkedIn is ${p.links.linkedin}.`,
+  orcid: `His ORCID is ${p.links.orcid}.`,
+  research: p.summary,
+  expertise: `His research areas include ${list(p.research_areas)}.`,
+  availability: 'I don’t have access to his live whereabouts or schedule.'
+});
+
+export const PROFILE_SOURCE = { title: 'Current profile and research', source: 'Curated profile', url: SITE };
+
 function buildPersonalChunks(chunks) {
-  const p = personal.profile;
-  add(chunks, 'profile-current', 'Current profile and research', [
-    `${p.name} (${p.pronouns}) is a ${p.current_role} in ${p.location}. Current role and position: Postdoctoral Associate. Current employer and workplace: Massachusetts Institute of Technology (MIT).`,
+  add(chunks, 'profile-current', PROFILE_SOURCE.title, [
+    'Current role, position, employer and workplace.',
+    `${p.name} (${p.pronouns}). ${PROFILE_FACTS.appointment} ${PROFILE_FACTS.workplace}`,
+    PROFILE_FACTS.residence, PROFILE_FACTS.office, PROFILE_FACTS.collaborators,
     p.summary,
     `Research areas: ${list(p.research_areas)}.`,
     `Professional contact: ${p.professional_email}.`,
     `Website: ${p.links.website} MIT profile: ${p.links.mit_profile} GitHub: ${p.links.github} LinkedIn: ${p.links.linkedin} ORCID: ${p.links.orcid}`
-  ].join(' '), { source: 'Curated profile', url: p.links.mit_profile, type: 'profile' });
+  ].join(' '), { ...PROFILE_SOURCE, type: 'profile' });
 
   personal.education.forEach((item, index) => add(
     chunks,

@@ -79,8 +79,7 @@ export function buildRetrievalQuery(messages) {
   if (messages.length > 1 && isFollowUp(query)) {
     const earlier = messages.slice(0, -1);
     const lastUser = [...earlier].reverse().find(item => item.role === 'user')?.content || '';
-    const lastAssistant = [...earlier].reverse().find(item => item.role === 'assistant')?.content || '';
-    query = `${lastUser.slice(0, 140)} ${lastAssistant.slice(0, 180)} ${query}`.trim();
+    query = `${lastUser.slice(0, 140)} ${query}`.trim();
   }
 
   const expansions = [];
